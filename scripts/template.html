@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>皖美生活数字旅游年卡 - 精选景区地图</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.Default.css" />
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:"Microsoft YaHei","PingFang SC",sans-serif}
+#map{width:100%;height:100vh}
+.panel{position:absolute;z-index:1000;background:white;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,.15)}
+
+.info{top:12px;right:12px;padding:18px 20px;min-width:180px}
+.info h3{font-size:14px;margin-bottom:12px;color:#1a1a2e;font-weight:700}
+.info-hero{display:flex;align-items:baseline;gap:6px}
+.hero-num{font-size:28px;font-weight:800;color:#2d3436;line-height:1}
+.hero-price{font-size:24px;color:#e74c3c}
+.hero-label{font-size:12px;color:#888}
+.info .note{margin-top:12px;padding:6px 8px;background:#f8f9fa;border-radius:6px;color:#999;font-size:11px;line-height:1.4}
+
+/* 分类筛选 */
+.cat-filter{top:12px;left:60px;padding:12px 16px;font-size:13px}
+.cat-filter h4{margin-bottom:8px;font-size:14px;color:#333}
+.cat-btn{
+  display:inline-flex;align-items:center;gap:4px;padding:6px 14px;margin:3px 2px;
+  border-radius:20px;border:2px solid #ddd;background:white;cursor:pointer;
+  font-size:13px;font-weight:600;transition:all .2s;
+}
+.cat-btn:hover{border-color:#2980b9;color:#2980b9}
+.cat-btn.active{color:white;border-color:transparent}
+.cat-btn[data-cat="5A"].active{background:#e74c3c}
+.cat-btn[data-cat="4A"].active{background:#2980b9}
+.cat-btn[data-cat="other"].active{background:#27ae60}
+.cat-btn[data-cat="all"].active{background:#333}
+.cat-btn .cnt{font-size:11px;font-weight:400;opacity:.8}
+
+/* 必打卡推荐面板 */
+.must-visit{bottom:24px;left:12px;padding:14px 16px;max-width:240px;font-size:12px}
+.must-visit h4{font-size:14px;margin-bottom:8px;color:#e74c3c}
+.mv-item{
+  display:flex;align-items:center;gap:8px;padding:5px 0;cursor:pointer;
+  border-bottom:1px solid #f5f5f5;transition:background .2s;
+}
+.mv-item:last-child{border-bottom:none}
+.mv-item:hover{background:#f8f9fa;border-radius:6px}
+.mv-rank{
+  width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;color:white;flex-shrink:0;
+}
+.mv-rank.r1{background:#e74c3c}.mv-rank.r2{background:#e67e22}.mv-rank.r3{background:#f39c12}
+.mv-rank.r4{background:#2980b9}.mv-rank.r5{background:#27ae60}
+.mv-name{font-size:13px;font-weight:600;color:#333}
+.mv-sub{font-size:11px;color:#999}
+
+/* 图层控制 */
+.layers{bottom:24px;right:12px;padding:10px 14px;font-size:12px}
+.layers h4{margin-bottom:6px;font-size:13px}
+.layers label{display:flex;align-items:center;gap:4px;padding:2px 0;cursor:pointer}
+
+/* 城市标签 */
+.city-label{
+  background:none;border:none;font-size:13px;color:#333;font-weight:700;
+  text-shadow:1px 1px 3px white,-1px -1px 3px white,1px -1px 3px white,-1px 1px 3px white,0 0 8px rgba(255,255,255,.8);
+  white-space:nowrap;pointer-events:none;
+}
+
+/* 必打卡永久标签 */
+.must-label{
+  background:rgba(231,76,60,.9);color:white;font-size:11px;font-weight:700;
+  padding:2px 8px;border-radius:10px;white-space:nowrap;
+  box-shadow:0 2px 6px rgba(0,0,0,.25);pointer-events:none;
+  border:2px solid white;
+}
+
+/* 弹窗 */
+.popup{max-width:300px;font-family:"Microsoft YaHei","PingFang SC",sans-serif}
+.popup img{width:100%;height:130px;object-fit:cover;border-radius:8px;margin-bottom:8px;background:#eee}
+.popup h3{font-size:14px;margin-bottom:4px}
+.popup .tag{display:inline-block;background:#e74c3c;color:white;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600;margin-bottom:6px}
+.popup .type{font-size:11px;color:#888;margin-left:4px}
+.popup .d{font-size:12px;color:#555;margin:3px 0;line-height:1.5}
+.popup .d b{color:#333}
+.popup .labels{font-size:11px;color:#0066cc;margin-top:4px}
+.popup .grade{display:inline-block;background:#f39c12;color:white;padding:1px 6px;border-radius:4px;font-size:11px;margin-left:4px}
+.popup .mv-badge{display:inline-block;background:linear-gradient(135deg,#e74c3c,#c0392b);color:white;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;margin-left:6px}
+
+.marker-icon{
+  border-radius:50%;border:3px solid white;
+  box-shadow:0 2px 8px rgba(0,0,0,.35);
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;line-height:1;
+}
+.must-marker{
+  border-radius:50%;border:3px solid #e74c3c;
+  box-shadow:0 0 0 3px rgba(231,76,60,.3),0 3px 10px rgba(0,0,0,.4);
+  display:flex;align-items:center;justify-content:center;
+  font-size:15px;line-height:1;
+  animation:pulse 2s infinite;
+}
+@keyframes pulse{
+  0%{box-shadow:0 0 0 3px rgba(231,76,60,.3),0 3px 10px rgba(0,0,0,.4)}
+  50%{box-shadow:0 0 0 8px rgba(231,76,60,.1),0 3px 10px rgba(0,0,0,.4)}
+  100%{box-shadow:0 0 0 3px rgba(231,76,60,.3),0 3px 10px rgba(0,0,0,.4)}
+}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="panel info">
+  <h3>🗺️ 皖美年卡 · 精选景区</h3>
+  <div class="info-hero">
+    <div class="hero-num" id="s-total">-</div>
+    <div class="hero-label">个景区</div>
+  </div>
+  <div class="info-hero" style="margin-top:4px">
+    <div class="hero-num hero-price" id="s-sum">-</div>
+    <div class="hero-label">门票总价值</div>
+  </div>
+  <div class="note">门票&gt;50元 · 剔除3A及以下景区</div>
+</div>
+
+<div class="panel cat-filter" id="cat-panel">
+  <h4>分类筛选</h4>
+  <div id="cat-buttons"></div>
+</div>
+
+<div class="panel must-visit" id="mv-panel">
+  <h4>&#11088; 必打卡推荐</h4>
+  <div id="mv-list"></div>
+</div>
+
+<div class="panel layers">
+  <h4>图层</h4>
+  <label><input type="checkbox" id="tog-boundary" checked> 城市边界</label>
+  <label><input type="checkbox" id="tog-citylabel" checked> 城市名称</label>
+  <label><input type="checkbox" id="tog-cluster" checked> 景点聚合</label>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js"></script>
+<script>
+const spots = __SPOTS_DATA__;
+const anhuiGeoJSON = __ANHUI_GEOJSON__;
+const mustVisitNames = __MUST_VISIT__;
+
+// ========== 瓦片 ==========
+var gaodeUrl = 'https://wprd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&style=7&x={x}&y={y}&z={z}';
+var gaodeUrl2 = 'https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}';
+var gaodeAnnoUrl = 'https://webst0{s}.is.autonavi.com/appmaptile?style=8&x={x}&y={y}&z={z}';
+var osmUrl = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+var gaodeTile = L.tileLayer(gaodeUrl, {
+  subdomains: ['1','2','3','4'], maxZoom: 18, attribution: '&copy; 高德地图'
+});
+var gaodeAnno = L.tileLayer(gaodeAnnoUrl, {
+  subdomains: ['1','2','3','4'], maxZoom: 18
+});
+var osmTile = L.tileLayer(osmUrl, {
+  maxZoom: 18, attribution: '&copy; OpenStreetMap'
+});
+
+var map = L.map('map', { center:[31.5,117.3], zoom:7, zoomControl:false, layers:[gaodeTile] });
+L.control.zoom({position:'bottomright'}).addTo(map);
+
+var tileOk = false;
+gaodeTile.on('tileload', function() { tileOk = true; });
+gaodeTile.on('tileerror', function() {
+  if (!tileOk) {
+    map.removeLayer(gaodeTile);
+    osmTile.addTo(map);
+  }
+});
+
+// ========== 安徽省边界 ==========
+const boundaryLayer = L.geoJSON(anhuiGeoJSON, {
+  style: function() {
+    return { color:'#2c3e50', weight:2, opacity:0.7, fillColor:'#ecf0f1', fillOpacity:0.06, dashArray:'6,3' };
+  },
+  onEachFeature: function(feature, layer) {
+    layer.on('mouseover', function() { this.setStyle({fillOpacity:0.2,weight:3,color:'#2980b9'}); this.bringToFront(); });
+    layer.on('mouseout', function() { boundaryLayer.resetStyle(this); });
+    layer.bindTooltip(feature.properties.name, {sticky:true, direction:'top', offset:[0,-10]});
+  }
+}).addTo(map);
+map.fitBounds(boundaryLayer.getBounds(), {padding:[40,40]});
+
+// ========== 城市名称 ==========
+const cityLabelLayer = L.layerGroup();
+anhuiGeoJSON.features.forEach(function(f) {
+  var c = f.properties.centroid || f.properties.center;
+  if (!c) return;
+  cityLabelLayer.addLayer(L.marker([c[1],c[0]], {
+    icon: L.divIcon({className:'city-label', html:f.properties.name, iconSize:[70,20], iconAnchor:[35,10]}),
+    interactive:false
+  }));
+});
+cityLabelLayer.addTo(map);
+
+// ========== 工具函数 ==========
+function priceColor(p) {
+  if (p<=70) return '#27ae60';
+  if (p<=100) return '#2980b9';
+  if (p<=150) return '#8e44ad';
+  return '#e74c3c';
+}
+function typeEmoji(t) {
+  return {1:'\u{1F3D4}\uFE0F', 2:'\u{1F3DB}\uFE0F', 3:'\u{1F3E0}', 4:'\u{1F3AC}'}[t] || '\u{1F4CD}';
+}
+function typeName(t) {
+  return {1:'景区',2:'场馆',3:'民宿',4:'影院'}[t] || '其他';
+}
+function getCategory(s) {
+  if (s.resType==1 && s.grade==='AAAAA') return '5A';
+  if (s.resType==1 && s.grade==='AAAA') return '4A';
+  return 'other';
+}
+function catLabel(c) { return {'5A':'5A景区','4A':'4A景区','other':'其他'}[c]||c; }
+
+// ========== 标记 ==========
+const clusterGroup = L.markerClusterGroup({
+  spiderfyOnMaxZoom:true, showCoverageOnHover:false, maxClusterRadius:45,
+  iconCreateFunction: function(cluster) {
+    var n=cluster.getChildCount(), s=n<10?34:n<20?42:50;
+    return L.divIcon({
+      html:'<div style="background:linear-gradient(135deg,#2980b9,#8e44ad);color:white;border-radius:50%;width:'+s+'px;height:'+s+'px;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:14px;border:3px solid white;box-shadow:0 2px 10px rgba(0,0,0,.35)">'+n+'</div>',
+      className:'', iconSize:[s,s]
+    });
+  }
+});
+
+const allMarkers = [];
+const mustMarkers = [];
+const mustLabelLayer = L.layerGroup();
+const catCount = {'5A':0, '4A':0, 'other':0};
+
+// 判断是否必打卡
+const mustSet = new Set(mustVisitNames);
+
+spots.forEach(function(s, idx) {
+  var isMust = mustSet.has(s.name);
+  var cat = getCategory(s);
+  catCount[cat]++;
+  var color = priceColor(s.price);
+
+  var iconHtml, iconClass, iconSize;
+  if (isMust) {
+    iconHtml = '<div class="must-marker" style="background:'+color+';width:34px;height:34px;">\u2B50</div>';
+    iconSize = 34;
+  } else {
+    iconHtml = '<div class="marker-icon" style="background:'+color+';width:28px;height:28px;">'+typeEmoji(s.resType)+'</div>';
+    iconSize = 28;
+  }
+
+  var marker = L.marker([s.lat, s.lon], {
+    icon: L.divIcon({html:iconHtml, className:'', iconSize:[iconSize,iconSize], iconAnchor:[iconSize/2,iconSize/2]}),
+    zIndexOffset: isMust ? 1000 : 0
+  });
+
+  // 弹窗
+  var h = '<div class="popup">';
+  if (s.pic) h += '<img src="'+s.pic+'" onerror="this.style.display=\'none\'">';
+  h += '<h3>'+s.name;
+  if (s.grade && s.grade!=='未评级') h += '<span class="grade">'+s.grade+'</span>';
+  if (isMust) h += '<span class="mv-badge">\u2B50 必打卡</span>';
+  h += '</h3>';
+  h += '<span class="tag">门票 \u00A5'+s.price+'</span>';
+  h += '<span class="type">'+typeName(s.resType)+'</span>';
+  h += '<div class="d"><b>地址：</b>'+s.city+s.area+' '+s.addr+'</div>';
+  if (s.openTime) h += '<div class="d"><b>营业：</b>'+s.openTime.replace(/\n/g,'<br>')+'</div>';
+  if (s.phone) h += '<div class="d"><b>电话：</b>'+s.phone+'</div>';
+  if (s.labels) h += '<div class="labels">\u{1F4CC} '+s.labels.replace(/,$/,'')+'</div>';
+  if (s.intro) h += '<div class="d" style="margin-top:6px;color:#999;font-size:11px;">'+s.intro+'\u2026</div>';
+  h += '</div>';
+  marker.bindPopup(h, {maxWidth:320});
+
+  marker._cat = cat;
+  marker._isMust = isMust;
+  marker._spotName = s.name;
+  allMarkers.push(marker);
+  clusterGroup.addLayer(marker);
+
+  // 必打卡：永久标签
+  if (isMust) {
+    mustMarkers.push(marker);
+    mustLabelLayer.addLayer(L.marker([s.lat, s.lon], {
+      icon: L.divIcon({
+        className:'must-label', html:s.name,
+        iconSize:[80,22], iconAnchor:[40, -18]
+      }),
+      interactive: false,
+      zIndexOffset: 2000
+    }));
+  }
+});
+clusterGroup.addTo(map);
+mustLabelLayer.addTo(map);
+
+// ========== 统计 ==========
+var prices = spots.map(function(s){return s.price});
+document.getElementById('s-total').textContent = spots.length;
+document.getElementById('s-sum').textContent = '¥' + prices.reduce(function(a,b){return a+b},0).toLocaleString();
+
+// ========== 分类筛选 ==========
+var catDiv = document.getElementById('cat-buttons');
+var activeCat = 'all';
+var cats = [['all','全部 ('+spots.length+')'],['5A','5A景区 ('+catCount['5A']+')'],['4A','4A景区 ('+catCount['4A']+')'],['other','其他 ('+catCount['other']+')']];
+cats.forEach(function(c) {
+  var btn = document.createElement('button');
+  btn.className = 'cat-btn' + (c[0]==='all' ? ' active' : '');
+  btn.dataset.cat = c[0];
+  btn.textContent = c[1];
+  btn.addEventListener('click', function() { setCategory(c[0]); });
+  catDiv.appendChild(btn);
+});
+
+function setCategory(cat) {
+  activeCat = cat;
+  document.querySelectorAll('.cat-btn').forEach(function(b) {
+    b.classList.toggle('active', b.dataset.cat === cat);
+  });
+  clusterGroup.clearLayers();
+  allMarkers.forEach(function(m) {
+    if (cat==='all' || m._cat===cat) {
+      clusterGroup.addLayer(m);
+    }
+  });
+}
+
+// ========== 必打卡面板 ==========
+var mvList = document.getElementById('mv-list');
+mustVisitNames.forEach(function(name, idx) {
+  var spot = spots.find(function(s){return s.name===name});
+  if (!spot) return;
+  var item = document.createElement('div');
+  item.className = 'mv-item';
+  item.innerHTML = '<div class="mv-rank r'+(idx+1)+'">'+(idx+1)+'</div>'
+    + '<div><div class="mv-name">'+name+'</div>'
+    + '<div class="mv-sub">'+spot.city+' \u00B7 5A \u00B7 \u00A5'+spot.price+'</div></div>';
+  item.addEventListener('click', function() {
+    map.setView([spot.lat, spot.lon], 12, {animate:true});
+    var mk = allMarkers.find(function(m){return m._spotName===name});
+    if (mk) mk.openPopup();
+  });
+  mvList.appendChild(item);
+});
+
+// ========== 图层切换 ==========
+document.getElementById('tog-boundary').addEventListener('change', function() {
+  this.checked ? map.addLayer(boundaryLayer) : map.removeLayer(boundaryLayer);
+});
+document.getElementById('tog-citylabel').addEventListener('change', function() {
+  this.checked ? map.addLayer(cityLabelLayer) : map.removeLayer(cityLabelLayer);
+});
+document.getElementById('tog-cluster').addEventListener('change', function() {
+  this.checked ? map.addLayer(clusterGroup) : map.removeLayer(clusterGroup);
+});
+</script>
+</body>
+</html>
